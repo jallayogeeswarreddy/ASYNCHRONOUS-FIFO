@@ -293,6 +293,8 @@ asynchronous-fifo-verilog/
 |-- .gitignore
 ```
 
+**Implementation Language:** Verilog HDL
+
 ## Tools Used
 
 - Verilog HDL
