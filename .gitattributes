@@ -1,3 +1,2 @@
-*.v linguist-language=Verilog
-*.sv linguist-language=SystemVerilog
-*.svh linguist-language=SystemVerilog
+src/async_fifo_8_8.v linguist-language=Verilog
+tb/async_fifo_tb.v linguist-language=Verilog
