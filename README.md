@@ -13,7 +13,7 @@ This implementation uses:
 - Two-stage synchronizers for clock-domain crossing (CDC).
 - Separate reset synchronizers for both clock domains.
 - Gray-code-based full and empty flag generation.
-- A self-checking testbench with a reference model.
+- A self-checking testbench with a reference memory model.
 
 ## Design Specifications
 
@@ -91,7 +91,7 @@ Implements the 8-bit × 8-location storage memory.
 
 Both read and write pointers are 4 bits wide.
 
-- The lower three bits select one of the eight memory locations.
+- The lower three bits select one of the eight FIFO memory locations.
 - The most significant bit distinguishes pointer wraparound.
 
 The pointers increment only when their respective operations are accepted.
@@ -230,15 +230,16 @@ Additional checks verify FIFO flags during reset, overflow, and underflow scenar
 
 **Waveform Viewer:** EPWave
 
-**Simulation Language Mode:** Icarus Verilog with `-g2012`
+**HDL:** Verilog
+
+**Compilation Mode:** Icarus Verilog `-g2012`
 
 ### Compilation and Simulation
 
-The following command reproduces the simulation using the repository source files:
+The following commands can be used to reproduce the simulation using the repository files:
 
 ```bash
-iverilog -Wall -g2012 -s asyn_fifo_tb \
--o a.out src/async_fifo_8_8.v tb/async_fifo_tb.v
+iverilog -Wall -g2012 -s asyn_fifo_tb -o a.out src/async_fifo_8_8.v tb/async_fifo_tb.v
 
 vvp a.out
 ```
@@ -261,7 +262,7 @@ VCD info: dumpfile ASYNC_FIFO_8_8_TOP.vcd opened for output.
 ALL TESTS PASSED
 Total checks = 81
 
-testbench.sv:264: $finish called at 2370
+$finish called at 2370
 ```
 
 The simulation completed with 81 scoreboard checks and no reported failures.
@@ -273,10 +274,11 @@ The following waveform was captured using EPWave.
 It demonstrates the independent read and write clocks, input and output data, FIFO status flags, read and write enables, and pointer activity.
 
 ![Asynchronous FIFO Simulation Waveform](./waveforms/asynchronous%20fifo%20waveform.png)
+
 ## Repository Structure
 
 ```text
-asynchronous-fifo-verilog/
+ASYNCHRONOUS-FIFO/
 |
 |-- src/
 |   |-- async_fifo_8_8.v
@@ -286,14 +288,13 @@ asynchronous-fifo-verilog/
 |
 |-- waveforms/
 |   |-- README.md
-|   |-- async_fifo_waveform.png
+|   |-- asynchronous fifo waveform.png
 |
+|-- .gitattributes
+|-- .gitignore
 |-- README.md
 |-- LICENSE
-|-- .gitignore
 ```
-
-**Implementation Language:** Verilog HDL
 
 ## Tools Used
 
@@ -306,10 +307,11 @@ asynchronous-fifo-verilog/
 ## Engineering Notes
 
 - Gray-coded pointer synchronization is used to reduce CDC metastability risks.
-- The two-stage synchronizers provide additional settling time in the destination clock domains.
+- Two-stage synchronizers provide additional settling time in the destination clock domains.
 - Full and empty flags are generated independently in their respective clock domains.
 - RTL simulation verifies functional behavior but does not prove physical metastability safety or timing closure.
-- In an FPGA or ASIC implementation, appropriate CDC and Gray-bus skew constraints are still required.
+- The current implementation derives Gray pointers combinationally from binary pointers. Registering Gray pointers in their respective source clock domains is a recommended CDC robustness improvement.
+- In FPGA or ASIC implementation, appropriate CDC analysis and Gray-bus skew constraints are required.
 
 ## Author
 
