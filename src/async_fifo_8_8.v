@@ -31,8 +31,6 @@ module ASYNC_FIFO_8_8_TOP(
         .w_next_gray_ptr(w_next_gray_ptr),
         .w_ptr(w_ptr)
     );
-
-  
     //read control  
     r_control RC (
         .r_enb(r_enb),
@@ -49,16 +47,13 @@ module ASYNC_FIFO_8_8_TOP(
         .arst(rst),
         .dest_clk(w_clk),
         .syn_rst(w_rst)
-    );
-
-  
+    ); 
     //read rst synchronizer
     rst_sync RS (
         .arst(rst),
         .dest_clk(r_clk),
         .syn_rst(r_rst)
     );
-
     // WRITE POINTER SYNCHRONIZER
     two_stage_synchronizer SYNC_W2R (
         .async_ptr(w_gray_ptr),
@@ -66,7 +61,6 @@ module ASYNC_FIFO_8_8_TOP(
         .rst_n(~r_rst),
         .sync_ptr(w_gray_sync_ptr)
     );
-
     // READ POINTER SYNCHRONIZER
     two_stage_synchronizer SYNC_R2W (
         .async_ptr(r_gray_ptr),
@@ -74,7 +68,6 @@ module ASYNC_FIFO_8_8_TOP(
         .rst_n(~w_rst),
         .sync_ptr(r_gray_sync_ptr)
     );
-
     // FIFO MEMORY
     FIFO_8_8 MEM (
         .d_in(d_in),
@@ -90,16 +83,14 @@ module ASYNC_FIFO_8_8_TOP(
         .r_ptr(r_ptr),
         .d_out(d_out)
     );
-
 endmodule
-
 
 // write control module 
 module w_control(
   input w_enb,w_clk,w_rst,
   input [3:0]r_gray_sync_ptr,
   output reg full,
-  output wire[3:0]w_gray_ptr,
+  output reg[3:0]w_gray_ptr,
   output wire[3:0]w_next_gray_ptr,
   output reg [3:0]w_ptr);
   wire [3:0]next_w_ptr;
@@ -112,17 +103,17 @@ module w_control(
       {~r_gray_sync_ptr[3:2],
        r_gray_sync_ptr[1:0]});
   assign w_next_gray_ptr = (next_w_ptr)^(next_w_ptr>>1); //binary to grey of w_next_ptr
-  assign w_gray_ptr = (w_ptr)^(w_ptr>>1); //binary to grey of w_ptr
-
-  always@(posedge w_clk) begin
-    if(w_rst) begin
-      full <= 0;
-      w_ptr <= 0;
-    end
-    else begin
-      full <= full_next; 
-      w_ptr <= next_w_ptr;
-    end
+  always @(posedge w_clk) begin
+   if (w_rst) begin
+    full       <= 0;
+    w_ptr      <= 0;
+    w_gray_ptr <= 0;
+   end
+   else begin
+    full       <= full_next;
+    w_ptr      <= next_w_ptr;
+    w_gray_ptr <= w_next_gray_ptr;   // registered Gray pointer
+   end
   end
 endmodule
 
@@ -131,7 +122,7 @@ module r_control(
   input r_enb,r_clk,r_rst,
   input [3:0]w_gray_sync_ptr,
   output reg empty,
-  output wire[3:0]r_gray_ptr,
+  output reg[3:0]r_gray_ptr,
   output reg [3:0]r_ptr);
   
   wire [3:0] r_next_gray_ptr;
@@ -143,17 +134,17 @@ module r_control(
   assign empty_next = (w_gray_sync_ptr == r_next_gray_ptr);
   assign next_r_ptr = r_ptr + r_accept;
   assign r_next_gray_ptr = (next_r_ptr)^(next_r_ptr>>1); //binary to grey of r_next_ptr
-  assign r_gray_ptr = (r_ptr)^(r_ptr>>1); //binary to grey of r_ptr
-
-  always@(posedge r_clk) begin
-    if(r_rst) begin
-      empty <= 1;
-      r_ptr <= 0;
-    end
-    else  begin
-      empty <= empty_next ; 
-      r_ptr <= next_r_ptr;
-    end
+  always @(posedge r_clk) begin
+   if (r_rst) begin
+    empty      <= 1;
+    r_ptr      <= 0;
+    r_gray_ptr <= 0;
+   end
+   else begin
+    empty      <= empty_next;
+    r_ptr      <= next_r_ptr;
+    r_gray_ptr <= r_next_gray_ptr;
+   end
   end
 endmodule
     
