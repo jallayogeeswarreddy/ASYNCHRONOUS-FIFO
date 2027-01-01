@@ -17,20 +17,20 @@ This implementation uses:
 
 ## Design Specifications
 
-| Parameter               | Specification                                                         |
-| ----------------------- | --------------------------------------------------------------------- |
-| FIFO Type               | Asynchronous FIFO                                                     |
-| Data Width              | 8 bits                                                                |
-| FIFO Depth              | 8 locations                                                           |
-| Total Storage           | 64 bits                                                               |
-| Write Clock             | Independent (`w_clk`)                                                 |
-| Read Clock              | Independent (`r_clk`)                                                 |
-| Write Pointer           | 4-bit binary                                                          |
-| Read Pointer            | 4-bit binary                                                          |
-| Pointer Encoding        | Binary and Gray code                                                  |
-| Pointer Synchronization | Two-stage synchronizer                                                |
-| Reset                   | Active-high asynchronous external reset with synchronized deassertion |
-| HDL                     | Verilog / SystemVerilog                                               |
+| Parameter | Specification |
+|---|---|
+| FIFO Type | Asynchronous FIFO |
+| Data Width | 8 bits |
+| FIFO Depth | 8 locations |
+| Total Storage | 64 bits |
+| Write Clock | Independent (`w_clk`) |
+| Read Clock | Independent (`r_clk`) |
+| Write Pointer | 4-bit binary |
+| Read Pointer | 4-bit binary |
+| Pointer Encoding | Binary and Gray code |
+| Pointer Synchronization | Two-stage synchronizer |
+| Reset | Active-high asynchronous assertion with synchronized deassertion |
+| HDL | Verilog |
 
 ## Architecture
 
@@ -64,7 +64,7 @@ Responsibilities:
 
 ### 4. two_stage_synchronizer
 
-Transfers Gray-coded pointers between the independent clock domains using two flip-flop stages.
+Transfers Gray-coded pointers between independent clock domains using two flip-flop stages.
 
 Two synchronizer instances are used:
 
@@ -91,7 +91,7 @@ Implements the 8-bit × 8-location storage memory.
 
 Both read and write pointers are 4 bits wide.
 
-- The lower three bits select one of the eight FIFO memory locations.
+- The lower three bits select one of the eight memory locations.
 - The most significant bit distinguishes pointer wraparound.
 
 The pointers increment only when their respective operations are accepted.
@@ -114,9 +114,9 @@ Binary pointers are converted into Gray code before crossing clock domains.
 
 The conversion equation is:
 
-[
-G = B \oplus (B >> 1)
-]
+```text
+Gray = Binary XOR (Binary >> 1)
+```
 
 Verilog implementation:
 
@@ -180,7 +180,7 @@ The empty flag is registered on the read clock.
 
 ## Verification
 
-The design is verified using a self-checking testbench.
+The design is verified using a self-checking Verilog testbench.
 
 The testbench includes:
 
@@ -193,25 +193,25 @@ The testbench includes:
 
 ### Test Scenarios
 
-| Test Scenario               | Purpose                                                               |
-| --------------------------- | --------------------------------------------------------------------- |
-| Initial reset               | Initializes FIFO operation                                            |
-| Normal write and read       | Verifies basic FIFO functionality                                     |
-| Multiple writes and reads   | Verifies sequential data integrity                                    |
-| FIFO full condition         | Checks full flag generation                                           |
-| Overflow attempt            | Verifies writes are rejected when full                                |
-| FIFO empty condition        | Checks empty flag generation                                          |
-| Underflow attempt           | Verifies reads are rejected when empty                                |
-| Reset during operation      | Checks reset behavior while FIFO contains data                        |
-| Pointer wraparound          | Verifies pointer rollover after two complete fill-and-drain sequences |
-| Simultaneous read and write | Verifies concurrent operations across independent clock domains       |
+| Test Scenario | Purpose |
+|---|---|
+| Initial reset | Initializes FIFO operation |
+| Normal write and read | Verifies basic FIFO functionality |
+| Multiple writes and reads | Verifies sequential data integrity |
+| FIFO full condition | Checks full flag generation |
+| Overflow attempt | Verifies writes are rejected when full |
+| FIFO empty condition | Checks empty flag generation |
+| Underflow attempt | Verifies reads are rejected when empty |
+| Reset during operation | Checks reset behavior while FIFO contains data |
+| Pointer wraparound | Verifies pointer rollover after two complete fill-and-drain sequences |
+| Simultaneous read and write | Verifies concurrent operations across independent clock domains |
 
 ### Reference Model
 
 The testbench maintains an expected memory:
 
 ```verilog
-reg [7:0] exp_mem [7:0];
+reg [7:0] exp_mem[7:0];
 ```
 
 It also maintains expected read and write pointers and expected output data.
@@ -230,23 +230,27 @@ Additional checks verify FIFO flags during reset, overflow, and underflow scenar
 
 **Waveform Viewer:** EPWave
 
-**Compilation Options:** `-Wall -g2012`
+**Simulation Language Mode:** Icarus Verilog with `-g2012`
 
-Simulation command used in EDA Playground:
+### Compilation and Simulation
+
+The following command reproduces the simulation using the repository source files:
 
 ```bash
-iverilog -Wall -g2012 design.sv testbench.sv
+iverilog -Wall -g2012 -s asyn_fifo_tb \
+-o a.out src/async_fifo_8_8.v tb/async_fifo_tb.v
+
 vvp a.out
 ```
 
 ### Final Simulation Result
 
-| Verification Metric | Result     |
-| ------------------- | ---------- |
-| Scoreboard checks   | 81         |
-| Reported errors     | 0          |
-| Simulation status   | PASS       |
-| VCD generation      | Successful |
+| Verification Metric | Result |
+|---|---|
+| Scoreboard checks | 81 |
+| Reported errors | 0 |
+| Simulation status | PASS |
+| VCD generation | Successful |
 | Waveform inspection | Successful |
 
 **Simulation Transcript:**
@@ -257,7 +261,7 @@ VCD info: dumpfile ASYNC_FIFO_8_8_TOP.vcd opened for output.
 ALL TESTS PASSED
 Total checks = 81
 
-$finish called at 2370
+testbench.sv:264: $finish called at 2370
 ```
 
 The simulation completed with 81 scoreboard checks and no reported failures.
@@ -268,7 +272,7 @@ The following waveform was captured using EPWave.
 
 It demonstrates the independent read and write clocks, input and output data, FIFO status flags, read and write enables, and pointer activity.
 
-
+![Asynchronous FIFO Simulation Waveform](waveforms/async_fifo_waveform.png)
 
 ## Repository Structure
 
@@ -276,10 +280,10 @@ It demonstrates the independent read and write clocks, input and output data, FI
 asynchronous-fifo-verilog/
 |
 |-- src/
-|   |-- async_fifo_8_8.sv
+|   |-- async_fifo_8_8.v
 |
 |-- tb/
-|   |-- async_fifo_tb.sv
+|   |-- async_fifo_tb.v
 |
 |-- waveforms/
 |   |-- README.md
