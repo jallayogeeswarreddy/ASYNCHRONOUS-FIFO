@@ -10,6 +10,7 @@ This implementation uses:
 
 - Independent read and write clock domains.
 - Binary and Gray-code pointer architecture.
+- Registered Gray-code pointers.
 - Two-stage synchronizers for clock-domain crossing (CDC).
 - Separate reset synchronizers for both clock domains.
 - Gray-code-based full and empty flag generation.
@@ -28,6 +29,7 @@ This implementation uses:
 | Write Pointer | 4-bit binary |
 | Read Pointer | 4-bit binary |
 | Pointer Encoding | Binary and Gray code |
+| Gray Pointer Generation | Registered |
 | Pointer Synchronization | Two-stage synchronizer |
 | Reset | Active-high asynchronous assertion with synchronized deassertion |
 | HDL | Verilog |
@@ -47,7 +49,8 @@ Controls FIFO write operations in the write clock domain.
 Responsibilities:
 
 - Generates the next binary write pointer.
-- Converts the binary write pointer into Gray code.
+- Converts the next binary write pointer into Gray code.
+- Registers the Gray-coded write pointer.
 - Determines whether a write operation is accepted.
 - Generates the FIFO full flag.
 
@@ -58,18 +61,19 @@ Controls FIFO read operations in the read clock domain.
 Responsibilities:
 
 - Generates the next binary read pointer.
-- Converts the binary read pointer into Gray code.
+- Converts the next binary read pointer into Gray code.
+- Registers the Gray-coded read pointer.
 - Determines whether a read operation is accepted.
 - Generates the FIFO empty flag.
 
 ### 4. two_stage_synchronizer
 
-Transfers Gray-coded pointers between independent clock domains using two flip-flop stages.
+Transfers registered Gray-coded pointers between independent clock domains using two flip-flop stages.
 
 Two synchronizer instances are used:
 
-- Write-to-read domain: Synchronizes the write Gray pointer into the read clock domain.
-- Read-to-write domain: Synchronizes the read Gray pointer into the write clock domain.
+- **Write-to-read domain:** Synchronizes the write Gray pointer into the read clock domain.
+- **Read-to-write domain:** Synchronizes the read Gray pointer into the write clock domain.
 
 ### 5. rst_sync
 
@@ -114,18 +118,43 @@ Binary pointers are converted into Gray code before crossing clock domains.
 
 The conversion equation is:
 
-```text
-Gray = Binary XOR (Binary >> 1)
-```
+\[
+G = B \oplus (B >> 1)
+\]
 
-Verilog implementation:
+The next binary pointer is converted into its corresponding Gray-code value.
+
+**Write pointer conversion:**
 
 ```verilog
-assign w_gray_ptr = w_ptr ^ (w_ptr >> 1);
-assign r_gray_ptr = r_ptr ^ (r_ptr >> 1);
+assign w_next_gray_ptr =
+    next_w_ptr ^ (next_w_ptr >> 1);
 ```
 
-Gray code is used because only one bit changes between consecutive pointer values, reducing the risk of incoherent multi-bit pointer sampling during clock-domain crossing.
+The calculated Gray pointer is registered in the write clock domain:
+
+```verilog
+w_ptr      <= next_w_ptr;
+w_gray_ptr <= w_next_gray_ptr;
+```
+
+**Read pointer conversion:**
+
+```verilog
+assign r_next_gray_ptr =
+    next_r_ptr ^ (next_r_ptr >> 1);
+```
+
+The calculated Gray pointer is registered in the read clock domain:
+
+```verilog
+r_ptr      <= next_r_ptr;
+r_gray_ptr <= r_next_gray_ptr;
+```
+
+Registering the Gray pointers ensures that the values transferred between clock domains originate from source-domain registers rather than directly from combinational binary-to-Gray conversion logic.
+
+Gray code is used because only one bit changes between consecutive pointer values, helping reduce incoherent multi-bit sampling during clock-domain crossing.
 
 ### 3. Clock-Domain Crossing
 
@@ -148,7 +177,12 @@ always @(posedge clk or negedge rst_n) begin
 end
 ```
 
-This reduces the probability of metastability propagating into the destination logic.
+The synchronizer provides additional settling time for the transferred pointer before it is used in the destination clock domain.
+
+**Pointer transfer paths:**
+
+- Write clock domain → Registered write Gray pointer → Two-stage synchronizer → Read clock domain.
+- Read clock domain → Registered read Gray pointer → Two-stage synchronizer → Write clock domain.
 
 ### 4. FIFO Full Detection
 
@@ -177,6 +211,17 @@ assign empty_next =
 ```
 
 The empty flag is registered on the read clock.
+
+### 6. Reset Architecture
+
+The design uses two independent reset synchronizers.
+
+- One synchronizes reset deassertion to the write clock domain.
+- The other synchronizes reset deassertion to the read clock domain.
+
+The external reset is asserted asynchronously. The local reset signals are deasserted synchronously to their respective clocks.
+
+The pointer and control registers consume their local reset signals on their respective clock edges.
 
 ## Verification
 
@@ -226,25 +271,28 @@ Additional checks verify FIFO flags during reset, overflow, and underflow scenar
 
 ## Simulation Results
 
+**HDL:** Verilog
+
 **Simulator:** Icarus Verilog
 
 **Waveform Viewer:** EPWave
-
-**HDL:** Verilog
 
 **Compilation Mode:** Icarus Verilog `-g2012`
 
 ### Compilation and Simulation
 
-The following commands can be used to reproduce the simulation using the repository files:
+The following commands can be used to reproduce the simulation using the repository source files:
 
 ```bash
-iverilog -Wall -g2012 -s asyn_fifo_tb -o a.out src/async_fifo_8_8.v tb/async_fifo_tb.v
+iverilog -Wall -g2012 -s asyn_fifo_tb \
+-o a.out src/async_fifo_8_8.v tb/async_fifo_tb.v
 
 vvp a.out
 ```
 
-### Final Simulation Result
+### Previous Simulation Baseline
+
+The previously tested RTL revision produced the following result:
 
 | Verification Metric | Result |
 |---|---|
@@ -254,7 +302,7 @@ vvp a.out
 | VCD generation | Successful |
 | Waveform inspection | Successful |
 
-**Simulation Transcript:**
+**Previous simulation transcript:**
 
 ```text
 VCD info: dumpfile ASYNC_FIFO_8_8_TOP.vcd opened for output.
@@ -265,7 +313,7 @@ Total checks = 81
 $finish called at 2370
 ```
 
-The simulation completed with 81 scoreboard checks and no reported failures.
+**Verification status:** The registered Gray-pointer revision requires a fresh simulation. The previous PASS result should not be interpreted as verification of the updated RTL.
 
 ## Simulation Waveform
 
@@ -307,11 +355,12 @@ ASYNCHRONOUS-FIFO/
 ## Engineering Notes
 
 - Gray-coded pointer synchronization is used to reduce CDC metastability risks.
+- Write and read Gray pointers are registered in their respective source clock domains.
 - Two-stage synchronizers provide additional settling time in the destination clock domains.
 - Full and empty flags are generated independently in their respective clock domains.
+- Reset assertion is asynchronous at the reset synchronizer inputs, while reset deassertion is synchronized independently to each clock domain.
 - RTL simulation verifies functional behavior but does not prove physical metastability safety or timing closure.
-- The current implementation derives Gray pointers combinationally from binary pointers. Registering Gray pointers in their respective source clock domains is a recommended CDC robustness improvement.
-- In FPGA or ASIC implementation, appropriate CDC analysis and Gray-bus skew constraints are required.
+- For FPGA or ASIC implementation, appropriate CDC analysis, synchronizer implementation attributes, and Gray-bus timing/skew constraints are required.
 
 ## Author
 
