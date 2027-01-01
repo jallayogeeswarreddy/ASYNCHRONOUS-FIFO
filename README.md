@@ -272,8 +272,7 @@ The following waveform was captured using EPWave.
 
 It demonstrates the independent read and write clocks, input and output data, FIFO status flags, read and write enables, and pointer activity.
 
-![Asynchronous FIFO Simulation Waveform](waveforms/async_fifo_waveform.png)
-
+![Asynchronous FIFO Simulation Waveform](./waveforms/asynchronous%20fifo%20waveform.png)
 ## Repository Structure
 
 ```text
