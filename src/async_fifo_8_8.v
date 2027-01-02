@@ -1,4 +1,3 @@
-// Code your design here
 module ASYNC_FIFO_8_8_TOP(
     input w_clk,
     input r_clk,
